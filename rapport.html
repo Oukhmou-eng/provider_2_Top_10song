@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Top Songs - Diagramme de classes</title>
+<style>
+  @page { size: A4; margin: 16mm; }
+  body { font-family: Arial, sans-serif; color:#222; font-size:12.5px; line-height:1.5; }
+  h1 { color:#1e3a8a; border-bottom:3px solid #1e3a8a; padding-bottom:6px; font-size:24px; }
+  h2 { color:#1e3a8a; font-size:16px; margin-top:20px; }
+  .sub { color:#666; margin-top:-8px; }
+  img { display:block; margin:6px auto; max-height:600px; max-width:100%; }
+  table { border-collapse:collapse; width:100%; margin:8px 0; }
+  th, td { border:1px solid #ccc; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { background:#eef2ff; }
+  code { background:#f1f5f9; padding:1px 4px; border-radius:3px; }
+  .box { background:#f8fafc; border-left:4px solid #1e3a8a; padding:8px 12px; margin:10px 0; }
+  .page2 { page-break-before: always; }
+  pre { background:#f1f5f9; padding:10px; border-radius:6px; font-size:11.5px; }
+</style>
+</head>
+<body>
+
+<h1>Top Songs : agrégateur de musique</h1>
+<p class="sub">Projet de virtualisation (ILISI2) : Hono, TypeScript et Docker</p>
+
+<h2>1. Présentation</h2>
+<p>L'application affiche les <b>meilleures chansons</b> de plusieurs services de musique (iTunes, Deezer, Audius) sur une seule page. L'utilisateur choisit les sources avec des cases à cocher. Le code est organisé autour d'une interface <code>MusicProvider</code> et d'une <b>Factory</b>, pour ajouter une source sans modifier le reste.</p>
+
+<h2>2. Diagramme de classes</h2>
+<img src="diagram.png" alt="Diagramme de classes">
+
+<div class="page2"></div>
+<h2>3. Les classes, de haut en bas</h2>
+<table>
+  <tr><th style="width:24%">Couche / classe</th><th>Rôle</th></tr>
+  <tr><td><b>Présentation</b><br><code>Client</code> (index.html)</td><td>La page web. Elle demande la liste des providers et les chansons au service avec <code>fetch</code>, puis affiche les cartes.</td></tr>
+  <tr><td><b>Service</b><br><code>SongService</code> (index.ts)</td><td>Le service Hono. Il expose <code>/</code>, <code>/api/providers</code> et <code>/api/songs</code>. Il obtient les providers par <code>ProviderFactory</code> et <b>utilise</b> <code>MusicProvider.getTopSongs()</code> en parallèle (<code>Promise.allSettled</code>). Il ne connaît aucun provider concret.</td></tr>
+  <tr><td><b>Création</b><br><code>ProviderFactory</code> (providers.ts)</td><td>Un registre <code>PROVIDERS</code> associe chaque id à son provider.<br><code>createProvider(id)</code> crée le provider demandé.<br><code>listProviders()</code> renvoie la liste <code>{id, name}</code>.</td></tr>
+  <tr><td><b>Implémentations</b><br><code>itunesProvider</code><br><code>deezerProvider</code><br><code>audiusProvider</code></td><td>Les trois classes concrètes qui implémentent <code>MusicProvider</code> (flèche en pointillés à tête vide). Chacune appelle l'API de son service et convertit la réponse en <code>Song</code>.</td></tr>
+  <tr><td><b>Contrat</b><br><code>MusicProvider</code> (interface)</td><td>Ce que chaque source doit offrir : <code>id</code>, <code>name</code> et <code>getTopSongs(limit)</code>, qui renvoie une liste de <code>Song</code>.</td></tr>
+  <tr><td><b>Modèle</b><br><code>Song</code> (interface)</td><td>Format unique d'une chanson : <code>rank</code>, <code>title</code>, <code>artist</code>, <code>cover</code>, <code>provider</code>.</td></tr>
+</table>
+
+<div class="box"><b>Pattern utilisé : Factory + Strategy.</b> Le service ne dépend que de l'interface <code>MusicProvider</code>, jamais d'un provider précis. Pour ajouter Spotify, il suffit de créer <code>spotifyProvider</code> et d'ajouter une ligne dans <code>PROVIDERS</code>. Ni le service ni la page web ne changent.</div>
+
+<h2>4. Architecture et fichiers</h2>
+<pre>Navigateur (app/index.html)
+   │  GET /api/providers   → crée les cases à cocher
+   │  GET /api/songs?providers=deezer,itunes
+   ▼
+Service Hono (app/src/index.ts)
+   │  createProvider(id).getTopSongs(10)   en parallèle
+   ▼
+providers.ts (Factory → iTunes / Deezer / Audius)
+   │  fetch
+   ▼
+APIs externes</pre>
+
+<table>
+  <tr><th style="width:30%">Fichier</th><th>Rôle</th></tr>
+  <tr><td><code>app/index.html</code></td><td>Interface web.</td></tr>
+  <tr><td><code>app/src/index.ts</code></td><td>Service : routes et appel des providers. Si un provider échoue, les autres continuent de répondre.</td></tr>
+  <tr><td><code>app/src/providers.ts</code></td><td>Interfaces, trois providers et Factory.</td></tr>
+  <tr><td><code>Dockerfile</code></td><td>Image Node + pnpm, compilation TypeScript, port 3000, lancement de <code>node dist/index.js</code>.</td></tr>
+</table>
+
+<h2>5. Exécution avec Docker</h2>
+<pre>docker build -t music-app .
+docker run -d --init --name music-app-run -p 3000:3000 music-app
+# Application : http://localhost:3000
+
+docker stop music-app-run      # arrêter
+docker rm -f music-app-run     # supprimer le conteneur</pre>
+<p>Après toute modification du code, il faut reconstruire l'image et recréer le conteneur.</p>
+
+</body>
+</html>

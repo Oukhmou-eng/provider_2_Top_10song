@@ -1,0 +1,31 @@
+digraph G {
+  graph [rankdir=TB, nodesep=0.35, ranksep=0.6, fontname="Arial"];
+  node  [shape=record, fontname="Arial", fontsize=11, style=filled];
+  edge  [fontname="Arial", fontsize=10, color="#475569", arrowhead=vee];
+
+  client [fillcolor="#fff7ed", color="#ea580c", label="{Client (index.html)|+ loadSongs()\l|+ fetch('/api/providers')\l+ fetch('/api/songs')\l}"];
+
+  service [fillcolor="#fdf2f8", color="#db2777", label="{SongService (index.ts - Hono)|+ GET /\l+ GET /api/providers\l+ GET /api/songs?providers=\l|+ getSongs(ids): Song[]\l  (Promise.allSettled)\l}"];
+
+  factory [fillcolor="#f0fdf4", color="#16a34a", label="{ProviderFactory (providers.ts)|- PROVIDERS: Record\<string, () =\> MusicProvider\>\l|+ listProviders(): \{ id, name \}[]\l+ createProvider(id): MusicProvider\l}"];
+
+  iface [fillcolor="#eff6ff", color="#2563eb", label="{\<\<interface\>\>\nMusicProvider|+ id: string\l+ name: string\l|+ getTopSongs(limit?): Promise\<Song[]\>\l}"];
+
+  itunes [fillcolor="#f8fafc", color="#475569", label="{itunesProvider|+ id = 'itunes'\l+ name = 'iTunes'\l|+ getTopSongs(limit)\l}"];
+  deezer [fillcolor="#f8fafc", color="#475569", label="{deezerProvider|+ id = 'deezer'\l+ name = 'Deezer'\l|+ getTopSongs(limit)\l}"];
+  audius [fillcolor="#f8fafc", color="#475569", label="{audiusProvider|+ id = 'audius'\l+ name = 'Audius'\l|+ getTopSongs(limit)\l}"];
+
+  song [fillcolor="#eff6ff", color="#2563eb", label="{\<\<interface\>\>\nSong|+ rank: number\l+ title: string\l+ artist: string\l+ cover: string\l+ provider: string\l}"];
+
+
+  client -> service [style=dashed, label="HTTP /api"];
+  service -> factory [style=dashed, label="createProvider(id)"];
+  service -> iface [style=dashed, label="uses getTopSongs(10)"];
+  factory -> itunes [style=dashed, label="creates"];
+  factory -> deezer [style=dashed];
+  factory -> audius [style=dashed];
+  itunes -> iface [style=dashed, arrowhead=empty, label="implements"];
+  deezer -> iface [style=dashed, arrowhead=empty];
+  audius -> iface [style=dashed, arrowhead=empty];
+  iface -> song [style=dashed, label="returns"];
+}

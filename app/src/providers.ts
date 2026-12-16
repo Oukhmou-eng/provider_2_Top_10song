@@ -5,7 +5,7 @@ export interface Song {
   artist: string
   cover: string
   provider: string
-}
+} 
 
 // Contract every music provider must implement
 export interface MusicProvider {
